@@ -8,7 +8,7 @@ const INK = '#12262b', RED = '#d8321f', BLUE = '#1c4fa8';
 const RAIN = ['Dry', 'Light, under 2 mm', 'Moderate, 2 to 10 mm', 'Heavy, over 10 mm'], RAIN_EASY = ['Dry', 'A few showers', 'A good soaking'];
 const BIN_NAMES = ['Late morning (10 to 12)', 'Early afternoon (12 to 3)', 'Late afternoon (3 to 6)', 'Tonight (after 6)'], BIN_MID = [11, 13.5, 16.5, 20];
 const POINTS16 = ['north', 'north-north-east', 'north-east', 'east-north-east', 'east', 'east-south-east', 'south-east', 'south-south-east', 'south', 'south-south-west', 'south-west', 'west-south-west', 'west', 'west-north-west', 'north-west', 'north-north-west'];
-const compass = d => POINTS16[Math.round(d / 45) * 2 % 16], compass16 = d => POINTS16[Math.round(d / 22.5) % 16];
+const compass = d => POINTS16[Math.round(d / 45) * 2 % 16];
 const wrap = t => (t % 24 + 24) % 24;
 const hhmm = t => { const m = Math.round(wrap(t) * 60), h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
 const h24 = v => { const t = v === 24 ? 24 : wrap(v); return String(Math.floor(t)).padStart(2, '0') + String(Math.round(t % 1 * 60)).padStart(2, '0'); };
@@ -148,7 +148,7 @@ function coach() {
   if (S.chart < 0) return name + `This is yesterday at ${hhmm(S.chart)}. ${easy() ? 'Compare it with today and see how the hot and cool air have moved.' : 'Draw the front here too if you want a longer run of positions to measure from.'}`;
   if (!easy()) {
     if (S.now < 4) return name + `Morning. The midnight front is on the chart, dashed. ${day.reports[3].filter(r => r.missing).length ? 'A few stations have not reported.' : 'Everyone has reported.'} Check any barometer that disagrees with its neighbours before you draw to it.`;
-    return name + (b === 9 ? 'That is the last bulletin. The forecast has to be out by ten.' : b === 6 ? 'The six o\'clock reports are in, and the computer guidance has come over the printer. It has a habit of getting the timing wrong.' : 'You can phone around, or wait for the six o\'clock reports.');
+    return name + (b === 9 ? 'That is the last bulletin. The forecast has to be out by ten.' : b === 6 ? 'The six o\'clock reports are in, and the computer guidance has come over the printer. It has a habit of getting the timing wrong.' : 'You can ring some police stations, or wait for the six o\'clock reports.');
   }
   if (S.chart !== b) return name + `You are looking at an old chart. Pick the ${hhmm(b)} one to see the newest reports.`;
   if (!f) return name + (b === 3 ? 'The arrows show which way the wind is blowing. Red is the hot northerly, blue is the cool air. Draw a line from top to bottom between them. That line is the cool change. The dashed one is where it was at midnight.' : `New reports are in. Draw the change again on the ${hhmm(b)} chart, between the red arrows and the blue ones.`);
@@ -174,27 +174,28 @@ const ART = {
   pad: '<path d="M20 4h44v46H20z" fill="#fff" stroke="#8fa3a5" stroke-width="1.5"/><path d="M20 4h44v8H20z" fill="#d8321f"/><path d="M26 20h30M26 28h30M26 36h20" stroke="#8aa" stroke-width="2.5"/><path d="M50 44l18-24 6 4-18 24-8 3z" fill="#1c4fa8"/>',
 };
 const THINGS = [['log', 'Yesterday'], ['printer', 'Reports'], ['satellite', 'Satellite'], ['radar', 'Radar'], ['balloon', 'Balloon'], ['phone', 'Phone'], ['handbook', 'Handbook'], ['pad', 'Forecast']];
-// Everyone on the office phone list. Those with a station use its position; the ship has its own.
-const PEOPLE = [
-  ['Out west', [['eul', 'Eucla', 'EUCLA', 'Eucla. It is a long way to ring for the weather, Melbourne.'], ['ced', 'Ceduna met office', 'CEDUNA', 'Ceduna met office.'], ['wom', 'Woomera', 'WOOMERA', 'Woomera, duty observer.'],
-    ['nep', 'Neptune Island lighthouse', 'NEPTUNE IS', 'Neptune Island light. Speak up, the line is poor.'], ['adl', 'Adelaide forecast office', 'ADELAIDE', 'Adelaide here.']]],
-  ['On the way to Melbourne', [['rob', 'Robe', 'ROBE', 'Robe, good morning.'], ['mtg', 'Mount Gambier airport', 'MT GAMBIER', 'Mount Gambier, observer speaking.'], ['ham', 'Farmer near Hamilton', 'HAMILTON', 'You have caught me before the sheep. Righto, I am out on the verandah.'],
-    ['nhi', 'Nhill', 'NHILL', 'Nhill here. Just been out to the screen.'], ['mil', 'Mildura airport', 'MILDURA', 'Mildura met office.'], ['bkh', 'Broken Hill', 'BROKEN HILL', 'Broken Hill. Dust on everything, as usual.']]],
-  ['Bass Strait and Tasmania', [['otw', 'Cape Otway lighthouse', 'CAPE OTWAY', 'Otway light. You people never sleep, do you?'], ['kin', 'King Island', 'KING ISLAND', 'King Island, go ahead.'], ['shp', 'Trader west of Bass Strait', { lon: 139.6, lat: -39.9, sea: 1 }, 'Radio telephone, go ahead Melbourne.'],
-    ['prm', 'Wilsons Promontory lighthouse', 'WILSONS PROM', 'Promontory light. Hold on while I shut the door.'], ['srl', 'Cape Sorell lighthouse', 'CAPE SORELL', 'Cape Sorell. Big swell running this morning.'], ['hob', 'Hobart forecast office', 'HOBART', 'Hobart, duty forecaster.']]],
-  ['East and north', [['sal', 'East Sale air base', 'EAST SALE', 'East Sale met section.'], ['wag', 'Wagga', 'WAGGA', 'Wagga, observer here.'], ['can', 'Canberra airport', 'CANBERRA', 'Canberra met office.'], ['syd', 'Sydney forecast office', 'SYDNEY', 'Sydney. Is it still hot down there?']]],
-].map(([area, list]) => [area, list.map(([id, who, at, hi]) => ({ id, who, hi, ...(typeof at === 'string' ? (({ lon, lat, sea }) => ({ lon, lat, sea }))(STATIONS.find(q => q.name === at)) : at) }))]);
+// The reporting stations were not staffed, so the office rang the local police.
+// [town, longitude, latitude, exposure to the sea 0 to 1]
+const POLICE = [
+  ['South Australia', [['Ceduna', 133.67, -32.13, .5], ['Port Lincoln', 135.86, -34.73, .8], ['Port Augusta', 137.77, -32.49, .1], ['Adelaide', 138.60, -34.93, .4], ['Murray Bridge', 139.27, -35.12, .2], ['Naracoorte', 140.74, -36.96, .1], ['Mount Gambier', 140.78, -37.83, .4]]],
+  ['Western Victoria', [['Portland', 141.60, -38.34, .9], ['Warrnambool', 142.48, -38.38, .8], ['Hamilton', 142.02, -37.74, .2], ['Horsham', 142.20, -36.71, .05], ['Ararat', 142.93, -37.28, .1], ['Colac', 143.59, -38.34, .4], ['Ballarat', 143.86, -37.56, .1], ['Geelong', 144.36, -38.15, .5]]],
+  ['Northern Victoria and New South Wales', [['Mildura', 142.16, -34.19, 0], ['Swan Hill', 143.55, -35.34, 0], ['Bendigo', 144.28, -36.76, .05], ['Shepparton', 145.40, -36.38, .05], ['Wangaratta', 146.31, -36.36, .05], ['Albury', 146.92, -36.08, .05], ['Broken Hill', 141.47, -31.96, 0]]],
+  ['Gippsland and Tasmania', [['Traralgon', 146.54, -38.20, .3], ['Sale', 147.07, -38.11, .5], ['Bairnsdale', 147.61, -37.83, .4], ['Burnie', 145.91, -41.05, .8], ['Launceston', 147.14, -41.44, .4], ['Hobart', 147.33, -42.88, .6]]],
+];
+const HELLOS = ['Senior constable speaking.', 'You are the first call this shift.', 'Weather bureau again? Hang on, I will stick my head out the door.', 'Righto, I am just looking out the front window.', 'Quiet shift here. What do you need?', 'I was out on patrol not ten minutes ago.', 'Wait there, I will go out to the car park and look.'];
 const CALLS = 5;
-function phoneCall(p) {
-  const [x, y] = toKm(p.lon, p.lat), w = day.weather(x, y, S.now, p.sea), past = w.since, out = [p.hi];
-  out.push(`It is ${Math.round(w.T)} degrees with the wind ${w.kt < 3 ? 'gone calm' : `${compass16(w.dir)} at ${Math.round(w.kt / 5) * 5 || 5} knots`}.`);
-  const crossed = day.trough && past < 0 && day.trough.gap - day.ahead(x, y, S.now) > 0;
-  if (past > 7) out.push('The change went through well before midnight. All settled here.');
-  else if (past > 0) out.push(`The change came through at about ${hhmm(Math.round((S.now - past) * 2) / 2)}. The wind swung round and the temperature dropped straight after.`);
-  else if (crossed) out.push('The wind shifted a little earlier, but it is still warm and the barometer is still falling. I would not call that the real change.');
-  else if (past > -1.5) out.push('There is a dark line low in the west, and the barometer is dropping fast. It cannot be far off.');
-  else out.push('No sign of any change yet.');
-  out.push(w.rate > .15 ? 'It is raining.' : w.cloud > .5 ? 'Plenty of cloud, but no rain at the moment.' : 'The sky is mostly clear.');
+// Officers are not trained observers: rough temperatures, eight wind directions, no barometer.
+function phoneCall(name) {
+  const [, lon, lat, sea] = POLICE.flatMap(q => q[1]).find(q => q[0] === name), n = POLICE.flatMap(q => q[1]).findIndex(q => q[0] === name);
+  const [x, y] = toKm(lon, lat), w = day.weather(x, y, S.now, sea), past = w.since, from = compass(w.dir), out = [`${name} police. ${HELLOS[n % HELLOS.length]}`];
+  out.push(`${w.T < 17 ? 'Cool' : w.T < 23 ? 'Mild' : w.T < 30 ? 'Warm' : 'Hot'} out there, somewhere around ${Math.round(w.T / 2) * 2} degrees.`);
+  out.push(w.kt < 3 ? 'There is no wind to speak of.' : w.kt < 11 ? `Just a light breeze from the ${from}.` : w.kt < 17 ? `A steady wind from the ${from}, enough to blow the litter about.` : w.kt < 28 ? `It is windy, from the ${from}. The trees are really moving.` : `It is blowing hard from the ${from}. There are branches down.`);
+  if (S.now - past < -.5) out.push('It has been like this since well before midnight.');
+  else if (past > 0) out.push(`The wind swung round and it cooled right off at about ${hhmm(Math.round((S.now - past) * 2) / 2)}.`);
+  else if (day.trough && day.trough.gap - day.ahead(x, y, S.now) > 0) out.push('The wind did shift a bit earlier on, but it has not really cooled down.');
+  else if (past > -1.5) out.push(S.now > 5.5 ? 'There is a dark line of cloud low in the west.' : 'It feels like something is coming. I cannot see much in the dark.');
+  else out.push('Nothing has changed since I came on shift.');
+  out.push(w.rate > 1.5 ? 'It is raining steadily.' : w.rate > .15 ? 'There is a bit of rain about.' : w.cloud > .5 ? 'It is clouded over, but dry.' : S.now < 5.5 ? 'I can see plenty of stars.' : 'The sky is mostly clear.');
   return out.join(' ');
 }
 const sg = v => (v < 0 ? 1 : 0) + String(Math.abs(Math.round(v * 10))).padStart(3, '0');
@@ -241,16 +242,17 @@ const PANELS = {
   },
   phone() {
     const left = CALLS - S.calls.length;
-    return `<h2>Phone</h2><p>${left ? `You have time for ${left} more ${left === 1 ? 'call' : 'calls'} this shift. Each takes ten minutes, and tells you what is happening right now.` : 'No time for more calls this shift.'}</p>${[...S.calls].reverse().map(q => `<div class="said"><b>${q.who}, ${hhmm(q.at)}</b><p>${q.text}</p></div>`).join('')}${PEOPLE.map(([area, list]) => `<h3>${area}</h3><div class="row">${list.map(p => `<button data-call="${p.id}" ${!left || S.now + 1 / 6 > DEADLINE + .001 ? 'disabled' : ''}>${p.who}</button>`).join('')}</div>`).join('')}`;
+    return `<h2>Phone the police</h2><p>The reporting stations are not staffed, so ring the local police and ask them to look outside.</p><p>${left ? `You have time for ${left} more ${left === 1 ? 'call' : 'calls'} this shift. Each takes ten minutes, and tells you what is happening right now.` : 'No time for more calls this shift.'}</p>${[...S.calls].reverse().map(q => `<div class="said"><b>${q.who}, ${hhmm(q.at)}</b><p>${q.text}</p></div>`).join('')}${POLICE.map(([area, list]) => `<h3>${area}</h3><div class="row">${list.map(p => `<button data-call="${p[0]}" ${!left || S.now + 1 / 6 > DEADLINE + .001 ? 'disabled' : ''}>${p[0]}</button>`).join('')}</div>`).join('')}`;
   },
   handbook: () => easy() ? `<h2>Handbook</h2><ul>
     <li><b>Before the change</b> the wind is from the north, hot and dry off the inland.</li><li><b>After the change</b> it swings to the south-west and the temperature can fall ten degrees or more in an hour.</li>
     <li><b>Timing.</b> See how far the change moved between two charts, then push it on at the same speed.</li><li><b>Yesterday.</b> Weather here mostly comes from the west. Towns the change crossed yesterday show what it may do in Melbourne today.</li><li><b>Rain.</b> Thick bright cloud on the satellite picture usually means rain. Check whether towns behind the change are wet.</li>
-    <li><b>Fire warning.</b> Give one when it will be very hot, dry and windy, usually 38° or more with a strong northerly.</li><li><b>Boat warning.</b> Give one when winds on the bay will be strong. A hot, windy day with a sharp change usually qualifies.</li><li><b>False alarms</b> cost you a little. Missed warnings cost you a lot.</li></ul>`
+    <li><b>Fire warning.</b> Give one when it will be very hot, dry and windy, usually 38° or more with a strong northerly.</li><li><b>Boat warning.</b> Give one when winds on the bay will be strong. A hot, windy day with a sharp change usually qualifies.</li><li><b>Phone calls.</b> Ring police stations to the west to find out how far the change has come since the last chart.</li><li><b>False alarms</b> cost you a little. Missed warnings cost you a lot.</li></ul>`
     : `<h2>Handbook</h2><ul><li><b>Maximum.</b> With full mixing, add about 15 to the 850 hPa temperature, then allow for warming since the flight, cloud, and an early change.</li>
     <li><b>Timing.</b> Measure the front's movement between charts with the dividers. Changes can speed up or slow down through the day, so weight the latest movement.</li>
     <li><b>Yesterday.</b> Use the 24-hour pressure change, yesterday's maxima upstream, and the rain and cooling at stations the front has crossed.</li>
     <li><b>False changes.</b> A trough can run ahead of the front. The wind shifts a little and it cools a little, but the pressure keeps falling. You are forecasting the main change, with the pressure rise behind it.</li>
+    <li><b>Phone calls.</b> Police are good for the time of a wind shift and whether it is raining. Treat their temperatures as rough.</li>
     <li><b>Marine.</b> Strong wind warning from 25 knots, gale warning from 34, for the peak mean wind on Port Phillip before midnight.</li><li><b>Fire weather.</b> Warn when the index is likely to reach 50.</li></ul>
     <h3>Fire danger meter</h3><p>Today's drought factor is <b>${day.drought}</b>.</p><div class="grid2">${[['mT', 'Temperature °C', S.meter[0]], ['mD', 'Dew point °C', S.meter[1]], ['mV', 'Wind, knots', S.meter[2]]].map(([i, l, v]) => `<label class="small" for="${i}">${l}<input id="${i}" type="number" value="${v}"></label>`).join('')}</div><p id="meter"></p>
     <h3>For testers</h3><p class="small">The atmosphere is a simplified moving model, not archived weather. Pressure falls out of highs, a southern low and the frontal trough. Winds are taken from the pressure gradient with friction. Fire danger uses the McArthur Mark 5 equations. Teleprinter lines carry station names in place of index numbers.</p>`,
@@ -359,7 +361,7 @@ $('desk').addEventListener('click', e => {
   else if (d.thing) { open(d.thing); if (innerWidth <= 860) $('panel').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); }
   else if (d.log) { S.logTab = d.log; renderPanel(); }
   else if (d.plain) { S.plain = +d.plain; renderPanel(); }
-  else if (d.call) { const p = PEOPLE.flatMap(q => q[1]).find(q => q.id === d.call); advance(S.now + 1 / 6); S.calls.push({ who: p.who, at: S.now, text: phoneCall(p) }); renderDesk(); renderPanel(); $('panel').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); }
+  else if (d.call) { advance(S.now + 1 / 6); S.calls.push({ who: d.call + ' police', at: S.now, text: phoneCall(d.call) }); renderDesk(); renderPanel(); $('panel').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); }
   else if (b.id === 'issue') issue();
 });
 $('slide').addEventListener('input', e => { S.ahead = +e.target.value; S.usedAhead = true; $('aheadout').textContent = hhmm(latest() + S.ahead) + (latest() + S.ahead >= 24 ? ' tomorrow' : ''); $('coach').innerHTML = coach(); drawChart(); });
