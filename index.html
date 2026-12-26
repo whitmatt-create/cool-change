@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-AU"><head><meta charset="utf-8">
 <title>Cool change forecaster</title>
-<meta name="claude:search" content="A browser game set in a 1980s Melbourne weather office. The player reads yesterday's log, teleprinter reports, satellite pictures, radar and a balloon sounding, draws the cold front on a chart, issues a forecast and is scored against the simulated day. A teal desk with a white weather chart. Easy and serious modes; a forecasting simulation and deduction puzzle.">
+<meta name="claude:search" content="A browser game set in 1980s Australian weather offices. The player picks a city, reads real reports, satellite pictures and charts from a day in the 1980s, issues a forecast and is scored against what happened. The real date is revealed at the end, including famous events. A teal desk with a white weather chart. Easy and serious modes; a forecasting simulation and deduction puzzle.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;800&family=Barlow:wght@400;600&family=Courier+Prime:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css"></head>
@@ -30,23 +30,25 @@
   </svg>
   <div class="intro">
     <h1>Cool change</h1>
-    <p>Melbourne, summer, 1980s. It is a quarter to four in the morning and the northerly is blowing. Somewhere to the west is the change. You have until ten to tell the city what is coming.</p>
+    <p>It is a quarter to four in the morning, some time in the 1980s. You have until ten to tell the city what the weather will do. Every day here really happened. You find out which one it was at the end.</p>
+    <fieldset><legend>Your city</legend><div id="cities" class="cities"></div><p class="small">Swing is how much the top temperature changes from one day to the next, on average. More swing is harder.</p></fieldset>
+    <fieldset><legend>Weather</legend><div id="levels" class="levels"></div></fieldset>
     <div class="modes">
-      <button id="go-easy"><b>Easy</b><span>Senior forecaster Bev shows you what to look for. No experience needed.</span></button>
-      <button id="go-serious"><b>Serious</b><span>Coded reports, true station plots, faulty barometers and limited phone calls.</span></button>
+      <button id="go-easy"><b>Easy</b><span>Bev shows you what to look for. No experience needed.</span></button>
+      <button id="go-serious"><b>Serious</b><span>Coded reports, true station plots and exact forecasts.</span></button>
     </div>
-    <label class="seed" for="seed">Shift number <input id="seed" inputmode="numeric" maxlength="6" placeholder="new" autocomplete="off"></label>
-    <p class="small">Leave it blank for new weather. Enter a number to replay that exact day, or to give someone else the same one.</p>
+    <label class="seed" for="seed">Shift code <input id="seed" maxlength="6" placeholder="any" autocomplete="off"></label>
+    <p id="status" class="small" role="status"></p>
   </div>
 </main>
 
 <main id="desk" class="desk" hidden>
   <header><div class="clock"><b id="clock">3:45 am</b><span id="date"></span></div>
-    <p id="due"></p>
+    <p id="due"></p><p id="stars"></p>
     <button id="wait" class="key"></button><button id="quit" class="plain">Leave shift</button></header>
   <section class="work" aria-label="Weather chart">
     <p id="coach" class="note" aria-live="polite"></p>
-    <div class="paper"><canvas id="chart" aria-label="Weather chart of south-eastern Australia. Draw on it with a mouse, pen or finger."></canvas></div>
+    <div class="paper"><canvas id="chart" aria-label="Weather chart. Draw on it with a mouse, pen or finger."></canvas></div>
     <div class="bar" id="times" role="group" aria-label="Chart time"></div>
     <div class="bar" id="before" role="group" aria-label="Yesterday's charts"></div>
     <div class="bar" id="tools" role="group" aria-label="Drawing tools"></div>
@@ -59,5 +61,5 @@
 </main>
 
 <main id="result" class="result" hidden></main>
-<script src="map.js"></script><script src="sim.js"></script><script src="app.js"></script>
+<script src="map.js"></script><script src="days/index.js"></script><script src="sim.js"></script><script src="events.js"></script><script src="app.js"></script>
 </body></html>
