@@ -382,7 +382,7 @@ function pick() {
   return side[Math.floor(Math.random() * side.length)][0];
 }
 function renderTitle() {
-  $('cities').innerHTML = Object.entries(CITIES).map(([k, c]) => { const [swing] = SWING[k]; return `<button data-city="${k}" ${pressed(career.city === k)}><b>${c.name}</b><span class="swing"><i style="width:${Math.round(swing / 3.2 * 100)}%"></i></span><span>${swing.toFixed(1)}° swing</span></button>`; }).join('');
+  $('cities').innerHTML = Object.entries(CITIES).map(([k, c]) => { const [swing] = SWING[k]; return `<button data-city="${k}" ${pressed(career.city === k)}><b>${c.name}</b><span class="swing"><i style="width:${Math.round(swing / 3.2 * 100)}%"></i></span><span>${swing < 2 ? 'Low' : swing < 2.7 ? 'Medium' : 'High'} difficulty</span></button>`; }).join('');
   $('levels').innerHTML = Object.entries(LEVELS).map(([k, [n, on]]) => { const have = DAYS.some(q => q[0].startsWith(career.city) && on.includes(q[1])); return `<button data-level="${k}" ${pressed(career.level === k)} ${have ? '' : 'disabled'}>${n}</button>`; }).join('');
 }
 $('title').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return;

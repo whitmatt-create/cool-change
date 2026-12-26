@@ -22,7 +22,7 @@ input,select{min-height:44px;border:2px solid var(--deep);border-radius:4px;back
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .intro legend{color:#fff}
 .cities{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:6px}
-.cities button{border:2px solid #7fb4bd;border-radius:5px;background:#0e3f47;color:#fff;padding:8px;display:grid;gap:5px;text-align:left;font-size:14px}
+.cities button{align-content:start;border:2px solid #7fb4bd;border-radius:5px;background:#0e3f47;color:#fff;padding:8px;display:grid;gap:5px;text-align:left;font-size:14px}
 .cities b{font-size:18px}.swing{height:6px;background:#ffffff33;display:block}.swing i{display:block;height:100%;background:var(--sun)}
 .cities [aria-pressed=true],.levels [aria-pressed=true]{background:#fff;color:var(--ink);border-color:#fff}.cities [aria-pressed=true] .swing{background:#b9cdd1}.cities [aria-pressed=true] .swing i{background:var(--red)}
 .levels{display:flex;flex-wrap:wrap;gap:8px}.levels button{min-height:44px;padding:6px 14px;border:2px solid #7fb4bd;border-radius:5px;background:#0e3f47;color:#fff}.levels button[disabled]{opacity:.4;cursor:default}
