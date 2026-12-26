@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en-AU"><head><meta charset="utf-8">
+<title>Cool change forecaster</title>
+<meta name="claude:search" content="A browser game set in a 1980s Melbourne weather office. The player reads teleprinter reports, satellite pictures, radar and a balloon sounding, draws the cold front on a chart, issues a forecast and is scored against the simulated day. A teal desk with a white weather chart. Easy and serious modes; a forecasting simulation and deduction puzzle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;800&family=Barlow:wght@400;600&family=Courier+Prime:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<main id="title" class="title">
+  <svg class="scene" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="hot" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f0862c"/><stop offset="1" stop-color="#ffd27a"/></linearGradient>
+      <linearGradient id="roll" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#123a4a"/><stop offset="1" stop-color="#2f7384"/></linearGradient>
+    </defs>
+    <rect width="1200" height="760" fill="url(#hot)"/>
+    <circle cx="985" cy="170" r="62" fill="#fff1bf"/>
+    <path d="M700 330q90-40 180-14t190-26 130-8v60H700z" fill="#f9b45c" opacity=".7"/>
+    <path d="M0 0H770Q880 60 800 130T860 250 730 330 700 420 560 470 0 560z" fill="#4a93a0"/>
+    <path d="M0 0H690Q790 70 715 140T765 260 640 325 600 400 470 450 0 540z" fill="url(#roll)"/>
+    <path d="M0 0H540Q640 90 560 160T590 280 470 330 0 440z" fill="#0f3341"/>
+    <path d="M60 480l-60 150M170 480l-60 150M280 470l-60 150M390 460l-60 150" stroke="#8fc3cb" stroke-width="3" opacity=".35"/>
+    <g fill="#174250"><path d="M430 640V470h46v170zM486 640V430h30v-24h22v24h20v210zM570 640V500h60v140zM770 640V452h50v188zM910 640V500h64v140zM1090 640V540h70v100z"/></g>
+    <g fill="#0c2a35"><path d="M640 640V385l22-20 22 20v255zM692 640V405l20-18 20 18v235z"/>
+      <path d="M845 640l24-190 5-70 5 70 24 190z"/>
+      <path d="M985 640V575h28q2-42 40-44v-18h5v18q38 2 40 44h70v65zM0 640v-70h70v-28h90v98zM200 640v-90h70v90zM300 640v-60h90v60z"/></g>
+    <g fill="#ffd27a"><path d="M650 420h5v8h-5zM664 450h5v8h-5zM650 490h5v8h-5zM704 440h5v8h-5zM716 480h5v8h-5zM500 470h6v8h-6zM520 500h6v8h-6zM785 480h6v8h-6zM800 520h6v8h-6zM930 530h6v8h-6zM220 570h8v8h-8zM245 590h8v8h-8z"/><circle cx="1055" cy="592" r="9"/></g>
+    <rect y="640" width="1200" height="120" fill="#2b5a64"/>
+    <g><path d="M760 700h250v-46q0-8-10-8H770q-10 0-10 8z" fill="#1f6b3f"/><path d="M760 676h250v16H760z" fill="#f4e6b0"/><path d="M776 654h34v20h-34zM818 654h34v20h-34zM860 654h34v20h-34zM902 654h34v20h-34zM944 654h34v20h-34z" fill="#fff1bf"/><path d="M880 646l24-26 24 26" fill="none" stroke="#0c2a35" stroke-width="3"/><path d="M0 619h1200" stroke="#0c2a35" stroke-width="2"/><circle cx="805" cy="702" r="9" fill="#0c2a35"/><circle cx="965" cy="702" r="9" fill="#0c2a35"/></g>
+    <path d="M0 711h1200v49H0z" fill="#0c2a35"/>
+  </svg>
+  <div class="intro">
+    <h1>Cool change</h1>
+    <p>Melbourne, summer, 1980s. It is a quarter to four in the morning and the northerly is blowing. Somewhere to the west is the change. You have until ten to tell the city what is coming.</p>
+    <div class="modes">
+      <button id="go-easy"><b>Easy</b><span>Senior forecaster Bev shows you what to look for. No experience needed.</span></button>
+      <button id="go-serious"><b>Serious</b><span>Coded reports, true station plots, faulty barometers and limited phone calls.</span></button>
+    </div>
+    <label class="seed" for="seed">Shift number <input id="seed" inputmode="numeric" maxlength="6" placeholder="new" autocomplete="off"></label>
+    <p class="small">Leave it blank for new weather. Enter a number to replay that exact day, or to give someone else the same one.</p>
+  </div>
+</main>
+
+<main id="desk" class="desk" hidden>
+  <header><div class="clock"><b id="clock">3:45 am</b><span id="date"></span></div>
+    <p id="due"></p>
+    <button id="wait" class="key"></button><button id="quit" class="plain">Leave shift</button></header>
+  <section class="work" aria-label="Weather chart">
+    <p id="coach" class="note" aria-live="polite"></p>
+    <div class="paper"><canvas id="chart" aria-label="Weather chart of south-eastern Australia. Draw on it with a mouse, pen or finger."></canvas></div>
+    <div class="bar" id="times" role="group" aria-label="Chart time"></div>
+    <div class="bar" id="tools" role="group" aria-label="Drawing tools"></div>
+    <div id="slide" class="slide"></div>
+  </section>
+  <section class="side" aria-label="Your desk">
+    <nav id="things"></nav>
+    <div id="panel" class="panel"></div>
+  </section>
+</main>
+
+<main id="result" class="result" hidden></main>
+<script src="map.js"></script><script src="sim.js"></script><script src="app.js"></script>
+</body></html>
