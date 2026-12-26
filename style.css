@@ -43,6 +43,8 @@ input,select{min-height:44px;border:2px solid var(--deep);border-radius:4px;back
 .bar button{min-height:44px;padding:6px 12px;border:2px solid #ffffff80;border-radius:5px;background:var(--deep);color:#fff}
 .bar button[aria-pressed=true]{background:#fff;color:var(--ink);border-color:#fff}
 .bar button[disabled]{opacity:.45;cursor:default}
+.bar span{font:600 16px var(--head)}
+.panel td:first-child,.panel th:first-child{text-align:left}
 .bar output{font:700 16px var(--head)}
 .slide{color:#fff;font-family:var(--head);font-weight:600}
 .slide label{display:grid;gap:2px}
@@ -54,7 +56,7 @@ input[type=range]{width:100%;min-height:44px;padding:0;border:0;background:none;
 #things svg{width:100%;max-width:76px;height:auto}
 #things button[aria-pressed=true]{background:#fff;color:var(--ink)}
 #things .new::after{content:"New";position:absolute;top:4px;right:4px;background:var(--red);color:#fff;font-size:13px;padding:1px 6px;border-radius:9px}
-#things .issue{grid-column:span 2;background:var(--sun);color:var(--ink)}
+#things .issue{background:var(--sun);color:var(--ink)}
 .panel{background:#fff;padding:16px;box-shadow:0 8px 0 #0e3f4788;display:grid;gap:12px}
 .panel h2{font-size:26px}.panel h3{font-size:19px;margin-top:4px}
 .panel canvas{display:block;width:100%;background:#111}

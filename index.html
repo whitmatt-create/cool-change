@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-AU"><head><meta charset="utf-8">
 <title>Cool change forecaster</title>
-<meta name="claude:search" content="A browser game set in a 1980s Melbourne weather office. The player reads teleprinter reports, satellite pictures, radar and a balloon sounding, draws the cold front on a chart, issues a forecast and is scored against the simulated day. A teal desk with a white weather chart. Easy and serious modes; a forecasting simulation and deduction puzzle.">
+<meta name="claude:search" content="A browser game set in a 1980s Melbourne weather office. The player reads yesterday's log, teleprinter reports, satellite pictures, radar and a balloon sounding, draws the cold front on a chart, issues a forecast and is scored against the simulated day. A teal desk with a white weather chart. Easy and serious modes; a forecasting simulation and deduction puzzle.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;800&family=Barlow:wght@400;600&family=Courier+Prime:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css"></head>
@@ -48,6 +48,7 @@
     <p id="coach" class="note" aria-live="polite"></p>
     <div class="paper"><canvas id="chart" aria-label="Weather chart of south-eastern Australia. Draw on it with a mouse, pen or finger."></canvas></div>
     <div class="bar" id="times" role="group" aria-label="Chart time"></div>
+    <div class="bar" id="before" role="group" aria-label="Yesterday's charts"></div>
     <div class="bar" id="tools" role="group" aria-label="Drawing tools"></div>
     <div id="slide" class="slide"></div>
   </section>

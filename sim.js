@@ -17,6 +17,7 @@ const STATIONS = [
   ['LAUNCESTON', 147.20, -41.55, .4, 2], ['CAPE SORELL', 145.17, -42.20, 1, 2], ['FORREST', 128.11, -30.84, .1, 2],
 ].map(([name, lon, lat, sea, rank]) => ({ name, lon, lat, sea, rank }));
 const MELB = STATIONS[0];
+const PAST = [-15, -9, -3];   // yesterday's 9 am, 3 pm and 9 pm charts
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -52,6 +53,8 @@ function makeDay(seed, mode) {
   day.drought = Math.round(range(6, 10));
   day.date = 3 + Math.floor(r() * 25); day.year = 1982 + Math.floor(r() * 6);
   day.trough = trough; day.wet = wet; day.heat = heat; day.warming = warming;
+  // Yesterday had its own ceiling, usually lower: the hot air builds as the northerly sets in.
+  const build = -1 + 8 * rng(seed + 501)(), heatAt = t => heat - build * (1 - smooth(-6, 6, t));
 
   // Distance run by the front, steady overnight, then speeding up or slowing down after 6 am.
   const run = t => { const u = Math.max(0, t - 6); return c0 * (t + accel * u * u / (24 + u)); };
@@ -74,7 +77,7 @@ function makeDay(seed, mode) {
     const h = 6, gx = (pressure(x + h, y, t) - pressure(x - h, y, t)) / (2 * h), gy = (pressure(x, y + h, t) - pressure(x, y - h, t)) / (2 * h);
     const lat = LAT0 + y / KY, f = 2 * 7.292e-5 * Math.sin(lat * Math.PI / 180), k = .1 / (1.18 * f);
     let u = -k * gy, v = k * gx;
-    const sun = clamp(Math.sin((t % 24 - 6) * Math.PI / 13), 0, 1), drag = .36 + .2 * sea + .13 * sun * (1 - sea);
+    const sun = clamp(Math.sin(((t % 24 + 24) % 24 - 6) * Math.PI / 13), 0, 1), drag = .36 + .2 * sea + .13 * sun * (1 - sea);
     const turn = (28 - 14 * sea) * Math.PI / 180;          // friction backs the flow towards low pressure: clockwise here
     [u, v] = [u * Math.cos(turn) + v * Math.sin(turn), -u * Math.sin(turn) + v * Math.cos(turn)];
     const sp = Math.hypot(u, v) * 1.944, kt = 46 * Math.tanh(sp * drag / 46);
@@ -95,11 +98,11 @@ function makeDay(seed, mode) {
     const d = ahead(x, y, t), n = noise((x - X(t)) / 60 + 11, y / 60 + 31, 3);
     return 9 * (wet - .22) * smooth(.36, .7, n) * Math.exp(-(((d + 45) / (45 + 55 * wet)) ** 2)) * (1 - smooth(200, 500 + 500 * wet, y));
   };
-  const sunCurve = h => { h = (h + 24) % 24; return h < 5 ? .154 * (5 - h) / 5 : h < 15 ? Math.sin((h - 5) / 10 * Math.PI / 2) ** 1.25 : .12 + .88 * Math.exp(-(((h - 15) / 5) ** 2)); };
+  const sunCurve = h => { h = (h % 24 + 24) % 24; return h < 5 ? .154 * (5 - h) / 5 : h < 15 ? Math.sin((h - 5) / 10 * Math.PI / 2) ** 1.25 : .12 + .88 * Math.exp(-(((h - 15) / 5) ** 2)); };
   const weather = (x, y, t, sea) => {
     const tp = passesAt(x, y), since = t - tp, s = sunCurve(t), cl = cloud(x, y, t), w = wind(x, y, t, sea);
     const inland = (1 - sea), latWarm = clamp(y / 100, -6, 7) * .8;
-    const top = heat + latWarm + (sea > .8 ? -6 : 0) + (sea < .1 ? 1 : 0) - 2 * wet, bottom = 13 + (heat - 27) * .55 + latWarm * .5 + sea * 1.5;
+    const hot = heatAt(t), top = hot + latWarm + (sea > .8 ? -6 : 0) + (sea < .1 ? 1 : 0) - 2 * wet, bottom = 13 + (hot - 27) * .55 + latWarm * .5 + sea * 1.5;
     const warmAt = q => bottom + (top - bottom) * q * (sea > .8 ? .7 : 1);
     const cool = post - 5 + latWarm * .7 + (4.5 + 4 * inland * inland) * s + Math.max(0, inland - .3) * 3 + clamp(since / 24, 0, 2);
     let T, Td = 7 + wet * 7 - (heat - 27) * .3 + sea * 4 + 1.5 * (1 - s);
@@ -130,7 +133,7 @@ function makeDay(seed, mode) {
     fire: Math.max(...later.map(q => fireIndex(q.T, humidity(q.T, q.Td), q.kt * 1.852, day.drought))),
     bay,
   };
-  day.yesterday = Math.round(clamp(heat - range(-1, 7), 20, 40));
+  r();                                                // spare draw: keeps older shift numbers on the same weather
 
   // Night shift's midnight front, handed over on the chart.
   const slip = serious ? range(-45, 45) : range(-8, 8);
@@ -142,9 +145,8 @@ function makeDay(seed, mode) {
   const all = [...STATIONS, ...ships];
   const bad = serious ? all[4 + Math.floor(r() * 18)].name : null, badBy = (r() < .5 ? -1 : 1) * (3.5 + r() * 3);
   day.badBarometer = bad;
-  const jit = rng(seed + 77);
   day.reports = {};
-  for (const t of [3, 6, 9]) day.reports[t] = all.map(s => {
+  const report = (t, jit) => day.reports[t] = all.map(s => {
     const [x, y] = toKm(s.lon, s.lat), w = weather(x, y, t, s.sea), n = () => (jit() - .5) * (serious ? 1 : .3), miss = jit();
     const err = s.name === bad ? badBy : 0;
     let rain = 0; for (let h = 0; h < 3; h += .5) rain += rainRate(x, y, t - h) * .5;
@@ -152,6 +154,20 @@ function makeDay(seed, mode) {
       dir: (Math.round((w.dir + n() * 14) / 10) * 10 + 360) % 360, kt: Math.max(0, Math.round(w.kt + n() * 3)), oktas: Math.round(clamp(w.cloud * 9, 0, 8)), raining: w.rate > .15, rain,
       missing: serious && s.rank > 1 && miss < .1 };
   });
+  const today = rng(seed + 77), before = rng(seed + 78);
+  for (const t of [3, 6, 9]) report(t, today);
+  for (const t of PAST) report(t, before);
+
+  // Yesterday's log: extremes and rain at each station, and Melbourne every three hours.
+  day.log = STATIONS.map(s => {
+    const [x, y] = toKm(s.lon, s.lat), T = []; let rain = 0;
+    for (let t = -21; t <= 0; t += .5) T.push(weather(x, y, t, s.sea).T);
+    for (let t = -15; t < 3; t += .5) rain += rainRate(x, y, t) * .5;
+    const at = passesAt(x, y), gone = at > -18 && at < 2.5;
+    return { ...s, max: Math.max(...T), min: Math.min(...T), rain, passed: gone ? at : null, before: gone ? weather(x, y, at - .1, s.sea).T : null, after: gone ? weather(x, y, Math.min(3, at + 3), s.sea).T : null };
+  });
+  day.yesterday = Math.round(day.log[0].max);
+  day.melbourne = [-18, -15, -12, -9, -6, -3, 0].map(t => ({ t, ...weather(mx, my, t, MELB.sea) }));
 
   // 9 pm balloon from Laverton: a dry mixed layer over a night-time inversion.
   const t850 = heat - 15.3 - warming, mid = 8 + wet * 8 - (heat - 27) * .25;

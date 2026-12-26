@@ -9,8 +9,9 @@ const RAIN = ['Dry', 'Light, under 2 mm', 'Moderate, 2 to 10 mm', 'Heavy, over 1
 const BIN_NAMES = ['Late morning (10 to 12)', 'Early afternoon (12 to 3)', 'Late afternoon (3 to 6)', 'Tonight (after 6)'], BIN_MID = [11, 13.5, 16.5, 20];
 const POINTS16 = ['north', 'north-north-east', 'north-east', 'east-north-east', 'east', 'east-south-east', 'south-east', 'south-south-east', 'south', 'south-south-west', 'south-west', 'west-south-west', 'west', 'west-north-west', 'north-west', 'north-north-west'];
 const compass = d => POINTS16[Math.round(d / 45) * 2 % 16], compass16 = d => POINTS16[Math.round(d / 22.5) % 16];
-const hhmm = t => { const m = Math.round(t * 60), h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
-const h24 = t => String(Math.floor(t)).padStart(2, '0') + String(Math.round(t % 1 * 60)).padStart(2, '0');
+const wrap = t => (t % 24 + 24) % 24;
+const hhmm = t => { const m = Math.round(wrap(t) * 60), h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+const h24 = v => { const t = v === 24 ? 24 : wrap(v); return String(Math.floor(t)).padStart(2, '0') + String(Math.round(t % 1 * 60)).padStart(2, '0'); };
 const cap = s => s[0].toUpperCase() + s.slice(1), town = s => s.toLowerCase().replace(/\b\w/g, q => q.toUpperCase()).replace('Mt ', 'Mount ').replace('Is', s.endsWith(' IS') ? 'Island' : 'Is').replace('Prom', 'Promontory');
 
 let S = { screen: 'title' }, day = null, anim = 0;
@@ -59,9 +60,10 @@ function frontLine(c, pts, P, o = {}) {
   c.globalAlpha = 1;
 }
 const visible = (r, view, w) => view === VIC || w > 560 || r.rank === 1;
+const isCool = r => r.dir >= 135 && r.dir <= 280 && r.T < 31;   // a hot sea breeze is not the change
 function easyPlot(c, r, P, view, w) {
   const [x, y] = P(r.lon, r.lat); if (x < -5 || y < -5 || x > w + 5) return;
-  const cool = r.dir >= 135 && r.dir <= 280, col = cool ? BLUE : RED, a = (r.dir + 180) * Math.PI / 180, L = 13 + Math.min(r.kt, 35) * .45, ux = Math.sin(a), uy = -Math.cos(a);
+  const cool = isCool(r), col = cool ? BLUE : RED, a = (r.dir + 180) * Math.PI / 180, L = 13 + Math.min(r.kt, 35) * .45, ux = Math.sin(a), uy = -Math.cos(a);
   c.strokeStyle = c.fillStyle = col; c.lineWidth = 3; c.beginPath(); c.moveTo(x - ux * L * .5, y - uy * L * .5); c.lineTo(x + ux * L * .5, y + uy * L * .5); c.stroke();
   c.beginPath(); c.moveTo(x + ux * (L * .5 + 8), y + uy * (L * .5 + 8)); c.lineTo(x + ux * L * .4 - uy * 6, y + uy * L * .4 + ux * 6); c.lineTo(x + ux * L * .4 + uy * 6, y + uy * L * .4 - ux * 6); c.fill();
   c.font = '800 15px "Barlow Semi Condensed",sans-serif'; c.textAlign = 'left'; halo(c, Math.round(r.T) + '°', x + 12, y - 5, col);
@@ -110,7 +112,7 @@ function movement() {
 function drawChart(live) {
   const cv = $('chart'), [c, w, h] = fit(cv, 1.28), view = S.zoom ? VIC : WHOLE, P = baseMap(c, w, h, view), t = S.chart;
   if (easy() && t) isobars(c, w, h, view, t, '#b4cace');
-  for (const o of [0, 3, 6, 9]) if (o < t && drawnAt(o)) frontLine(c, drawnAt(o), P, { thin: 1, dash: 1, col: '#51676c', label: o ? hhmm(o).replace(':00', '') : 'Midnight' });
+  for (const o of [...PAST, 0, 3, 6, 9]) if (o < t && drawnAt(o)) frontLine(c, drawnAt(o), P, { thin: 1, dash: 1, col: '#51676c', label: o ? (o < 0 ? 'Yesterday ' : '') + hhmm(o).replace(':00', '') : 'Midnight' });
   if (t === 0) frontLine(c, day.handover, P, { label: 'Midnight' });
   if (t) for (const r of day.reports[t]) if (visible(r, view, w)) (easy() ? easyPlot : truePlot)(c, r, P, view, w);
   const [mx, my] = P(144.97, -37.81); c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(mx - 9, my - 9, 18, 18);
@@ -143,17 +145,19 @@ function drawChart(live) {
 // ---------- Bev ----------
 function coach() {
   const b = latest(), f = drawnAt(b), name = '<b>Bev:</b> ';
+  if (S.chart < 0) return name + `This is yesterday at ${hhmm(S.chart)}. ${easy() ? 'Compare it with today and see how the hot and cool air have moved.' : 'Draw the front here too if you want a longer run of positions to measure from.'}`;
   if (!easy()) {
     if (S.now < 4) return name + `Morning. The midnight front is on the chart, dashed. ${day.reports[3].filter(r => r.missing).length ? 'A few stations have not reported.' : 'Everyone has reported.'} Check any barometer that disagrees with its neighbours before you draw to it.`;
     return name + (b === 9 ? 'That is the last bulletin. The forecast has to be out by ten.' : b === 6 ? 'The six o\'clock reports are in, and the computer guidance has come over the printer. It has a habit of getting the timing wrong.' : 'You can phone around, or wait for the six o\'clock reports.');
   }
   if (S.chart !== b) return name + `You are looking at an old chart. Pick the ${hhmm(b)} one to see the newest reports.`;
   if (!f) return name + (b === 3 ? 'The arrows show which way the wind is blowing. Red is the hot northerly, blue is the cool air. Draw a line from top to bottom between them. That line is the cool change. The dashed one is where it was at midnight.' : `New reports are in. Draw the change again on the ${hhmm(b)} chart, between the red arrows and the blue ones.`);
-  const wrong = day.reports[b].find(r => { const lo = lonAt(f, r.lat); return lo !== null && Math.abs(r.lon - lo) > .5 && r.lon > 130 && ((r.dir >= 135 && r.dir <= 280) !== (r.lon < lo)) && Math.abs(r.lat + 37) < 5; });
+  const wrong = day.reports[b].find(r => { const lo = lonAt(f, r.lat); return lo !== null && Math.abs(r.lon - lo) > .5 && r.lon > 130 && (isCool(r) !== (r.lon < lo)) && Math.abs(r.lat + 37) < 5; });
   if (wrong) return name + `Close. Look at ${town(wrong.name)}: its arrow is on the wrong side of your line. Draw it again and I will rub out the old one.`;
   if (!movement()) return name + 'Make the line a bit longer, so it passes level with Melbourne.';
   if (!S.usedAhead) return name + 'Good line. Now use the slider under the chart to push the change forward. When does it reach the Melbourne square?';
   if (!S.seen.balloon) return name + 'That is your timing. Next, open the balloon to see how hot today could get.';
+  if (!S.seen.log) return name + 'Now open Yesterday. If the change has already passed a town, you can see what it did there: how far it cooled, and whether it rained. Expect something similar here.';
   if (!S.seen.satellite) return name + 'Have a look at the satellite picture. Thick bright cloud along the change means rain. Thin or broken cloud means it may come through dry.';
   return name + (b < 9 ? 'You can fill in the forecast now for an early bonus, or wait for newer reports to be surer.' : 'Time to fill in the forecast. It is due at ten.');
 }
@@ -165,17 +169,22 @@ const ART = {
   radar: '<path d="M8 3h64v46H8z" fill="#93a5a7"/><circle cx="36" cy="26" r="19" fill="#092a1c"/><circle cx="36" cy="26" r="11" fill="none" stroke="#3fae6d"/><path d="M36 26L48 12" stroke="#8df0b2" stroke-width="2"/><path d="M24 20q5-4 7 1t-5 6z" fill="#8df0b2"/><circle cx="64" cy="14" r="4" fill="#33474c"/><circle cx="64" cy="27" r="4" fill="#33474c"/><circle cx="64" cy="40" r="4" fill="#d8321f"/>',
   balloon: '<ellipse cx="40" cy="18" rx="16" ry="17" fill="#fff" stroke="#8fa3a5" stroke-width="1.5"/><path d="M48 5q8 14-4 29 12-4 12-16 0-8-8-13z" fill="#c3d5d8"/><path d="M40 35v7" stroke="#8fa3a5" stroke-width="2"/><path d="M34 42h12v8H34z" fill="#d8321f"/>',
   phone: '<path d="M16 24h48l8 25H8z" fill="#d8321f"/><path d="M6 14q34-20 68 0v10H58v-7H22v7H6z" fill="#ef4c36"/><circle cx="40" cy="35" r="10" fill="#fff"/><circle cx="40" cy="35" r="4" fill="#d8321f"/>',
+  log: '<path d="M10 8q15-6 30 1v40q-15-7-30-1z" fill="#fff" stroke="#8fa3a5"/><path d="M70 8q-15-6-30 1v40q15-7 30-1z" fill="#e3ecee" stroke="#8fa3a5"/><path d="M15 17q10-3 20 0M15 25q10-3 20 0M15 33q10-3 20 0" stroke="#8aa" stroke-width="2" fill="none"/><path d="M45 36l6-13 6 5 8-12" stroke="#d8321f" stroke-width="3" fill="none"/>',
   handbook: '<path d="M14 5h46q6 0 6 6v38H20q-6 0-6-6z" fill="#1c4fa8"/><path d="M20 43h46v6H20q-4 0-4-3t4-3z" fill="#fff"/><path d="M25 13h30v10H25z" fill="#fff"/>',
   pad: '<path d="M20 4h44v46H20z" fill="#fff" stroke="#8fa3a5" stroke-width="1.5"/><path d="M20 4h44v8H20z" fill="#d8321f"/><path d="M26 20h30M26 28h30M26 36h20" stroke="#8aa" stroke-width="2.5"/><path d="M50 44l18-24 6 4-18 24-8 3z" fill="#1c4fa8"/>',
 };
-const THINGS = [['printer', 'Reports'], ['satellite', 'Satellite'], ['radar', 'Radar'], ['balloon', 'Balloon'], ['phone', 'Phone'], ['handbook', 'Handbook'], ['pad', 'Write forecast']];
+const THINGS = [['log', 'Yesterday'], ['printer', 'Reports'], ['satellite', 'Satellite'], ['radar', 'Radar'], ['balloon', 'Balloon'], ['phone', 'Phone'], ['handbook', 'Handbook'], ['pad', 'Forecast']];
+// Everyone on the office phone list. Those with a station use its position; the ship has its own.
 const PEOPLE = [
-  { id: 'adl', who: 'Adelaide forecast office', lon: 138.53, lat: -34.95, sea: .4, hi: 'Adelaide here.' },
-  { id: 'mtg', who: 'Mount Gambier airport', lon: 140.78, lat: -37.75, sea: .4, hi: 'Mount Gambier, observer speaking.' },
-  { id: 'otw', who: 'Cape Otway lighthouse', lon: 143.51, lat: -38.86, sea: 1, hi: 'Otway light. You people never sleep, do you?' },
-  { id: 'ham', who: 'Farmer near Hamilton', lon: 142.06, lat: -37.65, sea: .2, hi: 'You have caught me before the sheep. Righto, I am out on the verandah.' },
-  { id: 'shp', who: 'Trader west of Bass Strait', lon: 139.6, lat: -39.9, sea: 1, hi: 'Radio telephone, go ahead Melbourne.' },
-];
+  ['Out west', [['eul', 'Eucla', 'EUCLA', 'Eucla. It is a long way to ring for the weather, Melbourne.'], ['ced', 'Ceduna met office', 'CEDUNA', 'Ceduna met office.'], ['wom', 'Woomera', 'WOOMERA', 'Woomera, duty observer.'],
+    ['nep', 'Neptune Island lighthouse', 'NEPTUNE IS', 'Neptune Island light. Speak up, the line is poor.'], ['adl', 'Adelaide forecast office', 'ADELAIDE', 'Adelaide here.']]],
+  ['On the way to Melbourne', [['rob', 'Robe', 'ROBE', 'Robe, good morning.'], ['mtg', 'Mount Gambier airport', 'MT GAMBIER', 'Mount Gambier, observer speaking.'], ['ham', 'Farmer near Hamilton', 'HAMILTON', 'You have caught me before the sheep. Righto, I am out on the verandah.'],
+    ['nhi', 'Nhill', 'NHILL', 'Nhill here. Just been out to the screen.'], ['mil', 'Mildura airport', 'MILDURA', 'Mildura met office.'], ['bkh', 'Broken Hill', 'BROKEN HILL', 'Broken Hill. Dust on everything, as usual.']]],
+  ['Bass Strait and Tasmania', [['otw', 'Cape Otway lighthouse', 'CAPE OTWAY', 'Otway light. You people never sleep, do you?'], ['kin', 'King Island', 'KING ISLAND', 'King Island, go ahead.'], ['shp', 'Trader west of Bass Strait', { lon: 139.6, lat: -39.9, sea: 1 }, 'Radio telephone, go ahead Melbourne.'],
+    ['prm', 'Wilsons Promontory lighthouse', 'WILSONS PROM', 'Promontory light. Hold on while I shut the door.'], ['srl', 'Cape Sorell lighthouse', 'CAPE SORELL', 'Cape Sorell. Big swell running this morning.'], ['hob', 'Hobart forecast office', 'HOBART', 'Hobart, duty forecaster.']]],
+  ['East and north', [['sal', 'East Sale air base', 'EAST SALE', 'East Sale met section.'], ['wag', 'Wagga', 'WAGGA', 'Wagga, observer here.'], ['can', 'Canberra airport', 'CANBERRA', 'Canberra met office.'], ['syd', 'Sydney forecast office', 'SYDNEY', 'Sydney. Is it still hot down there?']]],
+].map(([area, list]) => [area, list.map(([id, who, at, hi]) => ({ id, who, hi, ...(typeof at === 'string' ? (({ lon, lat, sea }) => ({ lon, lat, sea }))(STATIONS.find(q => q.name === at)) : at) }))]);
+const CALLS = 5;
 function phoneCall(p) {
   const [x, y] = toKm(p.lon, p.lat), w = day.weather(x, y, S.now, p.sea), past = w.since, out = [p.hi];
   out.push(`It is ${Math.round(w.T)} degrees with the wind ${w.kt < 3 ? 'gone calm' : `${compass16(w.dir)} at ${Math.round(w.kt / 5) * 5 || 5} knots`}.`);
@@ -194,15 +203,30 @@ function synop(r) {
   const ww = r.raining ? (r.rain > 3 ? ' 763//' : ' 761//') : '', a = r.dp > .15 ? 2 : r.dp < -.15 ? 7 : 4;
   return `${r.name.padEnd(13)}${r.raining ? '41' : '32'}/70 ${r.oktas}${String(r.dir ? r.dir / 10 : 36).padStart(2, '0')}${String(r.kt).padStart(2, '0')} 1${sg(r.T)} 2${sg(r.Td)} 4${String(Math.round(r.p * 10) % 10000).padStart(4, '0')} 5${a}${String(Math.abs(Math.round(r.dp * 10))).padStart(3, '0')}${ww}=`;
 }
+const utc = t => String(day.date - 1 + Math.floor((t + 14) / 24)).padStart(2, '0') + String(wrap(t + 14)).padStart(2, '0');
 const plainRow = r => r.missing ? r.name.padEnd(13) + 'no report' : `${r.name.padEnd(13)}${String(Math.round(r.T)).padStart(3)}  ${String(Math.round(r.Td)).padStart(3)}  ${String(r.dir).padStart(3, '0')}/${String(r.kt).padStart(2, '0')}  ${r.p.toFixed(1).padStart(6)}  ${(r.dp > 0 ? '+' : '') + r.dp.toFixed(1)}  ${r.oktas}/8${r.raining ? '  rain' : ''}`;
 const easyRow = r => `${r.name.padEnd(13)}${String(Math.round(r.T)).padStart(2)} deg  ${(compass(r.dir) + ' wind').padEnd(16)}${r.raining ? 'raining' : r.oktas > 5 ? 'cloudy' : r.oktas > 2 ? 'some cloud' : 'clear'}`;
 
+const sky = q => q.rate > .15 ? 'Raining' : q.cloud > .6 ? 'Cloudy' : q.cloud > .3 ? 'Some cloud' : 'Clear';
+const deg = v => Math.round(v) + '°';
+const table = (heads, rows) => `<div class="scroll"><table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(q => `<tr>${q.map(v => `<td>${v}</td>`).join('')}</tr>`).join('')}</table></div>`;
 const PANELS = {
+  log() {
+    const m = day.melbourne, gone = day.log.filter(q => q.passed !== null).sort((a, b) => a.passed - b.passed), mm = v => v < .1 ? 'Nil' : v.toFixed(1);
+    if (easy()) return `<h2>Yesterday's weather</h2><p>Melbourne reached</p><p class="big">${day.yesterday}°</p>
+      ${table(['Melbourne', 'Temp', 'Wind from', 'Sky'], m.filter(q => q.t > -18).map(q => [q.t ? hhmm(q.t) : 'Midnight', deg(q.T), cap(compass(q.dir)), sky(q)]))}
+      <h3>Where the change has already been</h3>${gone.length ? table(['Town', 'Arrived', 'Before', 'After', 'Rain'], gone.map(q => [town(q.name), hhmm(Math.round(q.passed * 4) / 4), deg(q.before), deg(q.after), q.rain < .2 ? 'None' : q.rain < 2 ? 'A little' : 'Yes'])) : '<p>It has not reached any of our towns yet.</p>'}
+      <h3>Hottest yesterday</h3>${table(['Town', 'Top'], day.log.filter(q => q.rank === 1).map(q => [town(q.name), deg(q.max)]))}<p class="small">The buttons under the chart show yesterday's maps.</p>`;
+    return `<h2>Yesterday's log</h2><div class="row">${[['mel', 'Melbourne'], ['all', 'All stations'], ['tel', 'Reports']].map(([k, n]) => `<button data-log="${k}" aria-pressed="${(S.logTab || 'mel') === k}">${n}</button>`).join('')}</div>` + (S.logTab === 'all'
+      ? table(['Station', 'Max', 'Min', 'Rain'], day.log.map(q => [town(q.name), q.max.toFixed(1), q.min.toFixed(1), mm(q.rain)])) + '<p class="small">Temperatures for yesterday, 3 am to midnight. Rain in mm from 9 am yesterday to 3 am today.</p>'
+      : S.logTab === 'tel' ? `<div class="row"><button data-plain="0" aria-pressed="${!S.plain}">Coded</button><button data-plain="1" aria-pressed="${!!S.plain}">Decoded</button></div><pre class="roll" tabindex="0">${[...PAST].reverse().map(b => (S.plain ? `YESTERDAY ${h24(b)} EST\nSTATION       TT   TD  WIND    PRESS   3HR  CLD\n` : `AAXX ${utc(b)}4\n`) + day.reports[b].map(S.plain ? plainRow : synop).join('\n')).join('\n\n')}</pre>`
+      : table(['EST', 'T', 'Td', 'Wind', 'hPa', 'Cloud'], m.map(q => [q.t ? h24(q.t) : '0000', q.T.toFixed(1), q.Td.toFixed(1), `${String(Math.round(q.dir / 10) * 10 || 360).padStart(3, '0')}/${String(Math.round(q.kt)).padStart(2, '0')}`, q.p.toFixed(1), Math.round(clamp(q.cloud * 9, 0, 8)) + '/8'])) + `<p>Maximum ${day.log[0].max.toFixed(1)}, minimum ${day.log[0].min.toFixed(1)}, rain ${mm(day.log[0].rain).toLowerCase()}${day.log[0].rain < .1 ? '' : ' mm'}.</p>`);
+  },
   printer() {
     let roll = '';
     for (const b of arrived().reverse()) {
       if (b === 6 && !easy()) { const g = day.guidance; roll += `COMPUTER GUIDANCE  MELBOURNE  VALID TODAY\nMAX ${g.max}  CHANGE ${g.change ? 'NEAR ' + h24(g.change) : 'NOT BEFORE 2400'}\nRAIN ${['NIL', 'BELOW 2MM', '2 TO 10MM', 'OVER 10MM'][g.rain]}\n\n`; }
-      roll += easy() ? `REPORTS AT ${hhmm(b).toUpperCase()}\n` : S.plain ? `${h24(b)} EST\nSTATION       TT   TD  WIND    PRESS   3HR  CLD\n` : `AAXX ${String(day.date - 1).padStart(2, '0')}${b + 14}4\n`;
+      roll += easy() ? `REPORTS AT ${hhmm(b).toUpperCase()}\n` : S.plain ? `${h24(b)} EST\nSTATION       TT   TD  WIND    PRESS   3HR  CLD\n` : `AAXX ${utc(b)}4\n`;
       roll += day.reports[b].map(easy() ? easyRow : S.plain ? plainRow : synop).join('\n') + '\n\n';
     }
     return `<h2>Teleprinter</h2>${easy() ? '' : `<div class="row"><button data-plain="0" aria-pressed="${!S.plain}">Coded</button><button data-plain="1" aria-pressed="${!!S.plain}">Decoded</button></div>`}<pre class="roll" tabindex="0">${roll}</pre><p class="small">Reports reach you about 40 minutes after they are taken.${easy() ? '' : ' Winds in knots. Times are Eastern Standard.'}</p>`;
@@ -216,15 +240,16 @@ const PANELS = {
       : `<div class="scroll"><table><tr><th>hPa</th><th>T</th><th>Td</th><th>Wind</th></tr>${s.map(q => `<tr><td>${q.p}</td><td>${q.T.toFixed(1)}</td><td>${q.Td.toFixed(1)}</td><td>${String(q.dir).padStart(3, '0')}/${q.kt}</td></tr>`).join('')}</table></div><p class="small">Flight from Laverton, seven hours old. Allow for warming aloft ahead of the change.</p>`);
   },
   phone() {
-    const left = 3 - S.calls.length;
-    return `<h2>Phone</h2><p>${left ? `You have time for ${left} more ${left === 1 ? 'call' : 'calls'} this shift. Each takes ten minutes, and tells you what is happening right now.` : 'No time for more calls this shift.'}</p><div class="row">${PEOPLE.map(p => `<button data-call="${p.id}" ${!left || S.now + 1 / 6 > DEADLINE ? 'disabled' : ''}>${p.who}</button>`).join('')}</div>${[...S.calls].reverse().map(q => `<div class="said"><b>${q.who}, ${hhmm(q.at)}</b><p>${q.text}</p></div>`).join('')}`;
+    const left = CALLS - S.calls.length;
+    return `<h2>Phone</h2><p>${left ? `You have time for ${left} more ${left === 1 ? 'call' : 'calls'} this shift. Each takes ten minutes, and tells you what is happening right now.` : 'No time for more calls this shift.'}</p>${[...S.calls].reverse().map(q => `<div class="said"><b>${q.who}, ${hhmm(q.at)}</b><p>${q.text}</p></div>`).join('')}${PEOPLE.map(([area, list]) => `<h3>${area}</h3><div class="row">${list.map(p => `<button data-call="${p.id}" ${!left || S.now + 1 / 6 > DEADLINE + .001 ? 'disabled' : ''}>${p.who}</button>`).join('')}</div>`).join('')}`;
   },
   handbook: () => easy() ? `<h2>Handbook</h2><ul>
     <li><b>Before the change</b> the wind is from the north, hot and dry off the inland.</li><li><b>After the change</b> it swings to the south-west and the temperature can fall ten degrees or more in an hour.</li>
-    <li><b>Timing.</b> See how far the change moved between two charts, then push it on at the same speed.</li><li><b>Rain.</b> Thick bright cloud on the satellite picture usually means rain. Check whether towns behind the change are wet.</li>
+    <li><b>Timing.</b> See how far the change moved between two charts, then push it on at the same speed.</li><li><b>Yesterday.</b> Weather here mostly comes from the west. Towns the change crossed yesterday show what it may do in Melbourne today.</li><li><b>Rain.</b> Thick bright cloud on the satellite picture usually means rain. Check whether towns behind the change are wet.</li>
     <li><b>Fire warning.</b> Give one when it will be very hot, dry and windy, usually 38° or more with a strong northerly.</li><li><b>Boat warning.</b> Give one when winds on the bay will be strong. A hot, windy day with a sharp change usually qualifies.</li><li><b>False alarms</b> cost you a little. Missed warnings cost you a lot.</li></ul>`
     : `<h2>Handbook</h2><ul><li><b>Maximum.</b> With full mixing, add about 15 to the 850 hPa temperature, then allow for warming since the flight, cloud, and an early change.</li>
     <li><b>Timing.</b> Measure the front's movement between charts with the dividers. Changes can speed up or slow down through the day, so weight the latest movement.</li>
+    <li><b>Yesterday.</b> Use the 24-hour pressure change, yesterday's maxima upstream, and the rain and cooling at stations the front has crossed.</li>
     <li><b>False changes.</b> A trough can run ahead of the front. The wind shifts a little and it cools a little, but the pressure keeps falling. You are forecasting the main change, with the pressure rise behind it.</li>
     <li><b>Marine.</b> Strong wind warning from 25 knots, gale warning from 34, for the peak mean wind on Port Phillip before midnight.</li><li><b>Fire weather.</b> Warn when the index is likely to reach 50.</li></ul>
     <h3>Fire danger meter</h3><p>Today's drought factor is <b>${day.drought}</b>.</p><div class="grid2">${[['mT', 'Temperature °C', S.meter[0]], ['mD', 'Dew point °C', S.meter[1]], ['mV', 'Wind, knots', S.meter[2]]].map(([i, l, v]) => `<label class="small" for="${i}">${l}<input id="${i}" type="number" value="${v}"></label>`).join('')}</div><p id="meter"></p>
@@ -304,6 +329,7 @@ function renderDesk() {
   $('wait').disabled = !next; $('wait').textContent = next ? `Wait for ${hhmm(next)} reports` : 'All reports are in';
   $('coach').innerHTML = coach();
   $('times').innerHTML = [0, ...BULLETINS].map(b => `<button data-chart="${b}" ${pressed(S.chart === b)} ${b && !arrived().includes(b) ? 'disabled' : ''}>${b ? hhmm(b).replace(':00', '') : 'Midnight'}</button>`).join('') + `<button data-zoom ${pressed(S.zoom)}>Victoria close-up</button>`;
+  $('before').innerHTML = '<span>Yesterday</span>' + PAST.map(b => `<button data-chart="${b}" ${pressed(S.chart === b)}>${hhmm(b).replace(':00', '')}</button>`).join('');
   $('tools').innerHTML = `<button data-tool="front" ${pressed(S.tool === 'front')}>Draw change</button>` + (easy() ? '' : `<button data-tool="iso" ${pressed(S.tool === 'iso')}>Draw isobar</button><button data-iso="-4" aria-label="Lower isobar value">&minus;</button><output>${S.iso} hPa</output><button data-iso="4" aria-label="Higher isobar value">+</button><button data-tool="ruler" ${pressed(S.tool === 'ruler')}>Dividers</button>`) + `<button data-undo ${(S.marks[S.chart] || []).length ? '' : 'disabled'}>Undo</button>`;
   const mv = easy() && movement();
   if (mv && S.chart === mv.to) { if (!$('ahead')) $('slide').innerHTML = '<label for="ahead"><span>Push the change forward: <output id="aheadout"></output></span><input id="ahead" type="range" min="0" max="24" step="0.5"></label>'; $('ahead').value = S.ahead; $('aheadout').textContent = hhmm(mv.to + S.ahead) + (mv.to + S.ahead >= 24 ? ' tomorrow' : ''); }
@@ -331,8 +357,9 @@ $('desk').addEventListener('click', e => {
   else if (d.iso) { S.iso = clamp(S.iso + +d.iso, 976, 1044); S.tool = 'iso'; renderDesk(); }
   else if ('undo' in d) { S.marks[S.chart].pop(); S.ahead = 0; renderDesk(); }
   else if (d.thing) { open(d.thing); if (innerWidth <= 860) $('panel').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); }
+  else if (d.log) { S.logTab = d.log; renderPanel(); }
   else if (d.plain) { S.plain = +d.plain; renderPanel(); }
-  else if (d.call) { const p = PEOPLE.find(q => q.id === d.call); advance(S.now + 1 / 6); S.calls.push({ who: p.who, at: S.now, text: phoneCall(p) }); renderDesk(); renderPanel(); }
+  else if (d.call) { const p = PEOPLE.flatMap(q => q[1]).find(q => q.id === d.call); advance(S.now + 1 / 6); S.calls.push({ who: p.who, at: S.now, text: phoneCall(p) }); renderDesk(); renderPanel(); $('panel').scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' }); }
   else if (b.id === 'issue') issue();
 });
 $('slide').addEventListener('input', e => { S.ahead = +e.target.value; S.usedAhead = true; $('aheadout').textContent = hhmm(latest() + S.ahead) + (latest() + S.ahead >= 24 ? ' tomorrow' : ''); $('coach').innerHTML = coach(); drawChart(); });
@@ -356,7 +383,7 @@ function issue() {
 }
 function chartFeedback() {
   const out = [];
-  for (const b of BULLETINS) { const f = (S.marks[b] || []).find(m => m.k === 'front'); if (!f) continue; const e = []; for (let la = -42; la <= -33; la += .5) { const lo = lonAt(f.pts, la); if (lo !== null) e.push(Math.abs(toKm(lo, la)[0] - day.lineX(toKm(lo, la)[1], b))); } if (e.length) out.push(`Your ${hhmm(b)} front was ${Math.round(e.reduce((x, y) => x + y) / e.length / 5) * 5} km out on average.`); }
+  for (const b of [...PAST, ...BULLETINS]) { const f = (S.marks[b] || []).find(m => m.k === 'front'); if (!f) continue; const e = []; for (let la = -42; la <= -33; la += .5) { const lo = lonAt(f.pts, la); if (lo !== null) e.push(Math.abs(toKm(lo, la)[0] - day.lineX(toKm(lo, la)[1], b))); } if (e.length) out.push(`${b < 0 ? 'On yesterday\'s chart, your' : 'Your'} ${hhmm(b)} front was ${Math.round(e.reduce((x, y) => x + y) / e.length / 5) * 5} km out on average.`); }
   const iso = Object.entries(S.marks).flatMap(([b, l]) => l.filter(m => m.k === 'iso').flatMap(m => m.pts.map(q => Math.abs(day.pressure(...toKm(...q), +b) - m.v)))); if (iso.length) out.push(`Your isobars were within ${(iso.reduce((x, y) => x + y) / iso.length).toFixed(1)} hPa on average.`);
   return out;
 }
